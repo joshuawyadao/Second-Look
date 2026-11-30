@@ -11,8 +11,8 @@
       "SharedCommandAcceptanceUITests.testPairedOwnerSharedCommandAcceptance": "passed"
     }
   },
-  "fingerprint": "fc5515053d1bed330ec4a3e9a520cae576b9f83caae01772039d0a9a1408a1fe",
-  "generated_at": "2026-11-23T21:14:05+00:00",
+  "fingerprint": "54525b69ceb4b9840d5abad019c49183c0c9ea881bdd0c6c4b8e63eafa0e5330",
+  "generated_at": "2026-11-30T20:13:33+00:00",
   "schema": 1,
   "toolchain": {
     "swift": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",

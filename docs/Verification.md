@@ -72,7 +72,7 @@ The skipped-revision regression adds seven cases to the existing five controls. 
 
 ## Commands and requirements
 
-Repository checks require Git, Python 3.10+, and a POSIX shell. The core package requires Swift 6; the pinned server dependencies require Swift 6.2+ (CI uses 6.2.1). Native checks require macOS, Xcode 16+, and an installed iOS Simulator runtime. The app provisionally targets iOS 17; no device signing or service credentials are needed for a simulator.
+Repository checks require Git, Python 3.10+, and a POSIX shell. The core package requires Swift 6. The pinned server dependencies require Swift 6.2.3 or later, and CI uses 6.2.3. Native checks require macOS, Xcode 16+, and an installed iOS Simulator runtime. The app provisionally targets iOS 17; no device signing or service credentials are needed for a simulator.
 
 ```sh
 ./scripts/verify-repository.sh
@@ -897,3 +897,16 @@ Cache PR #9 merged at `68bf349`. Its [main push CI](https://github.com/joshuawya
 The November 23 combined-source run produced a new receipt on Xcode 27.2 with a disposable iOS 26.5 simulator and ephemeral loopback stack. The local SQL, HTTP and restart checks passed. All four bounded native cases passed: owner/peer/outsider isolation, paired commands, fresh pairing and owner reopening, and invitation access loss. Both PR and push checker modes matched the generated source fingerprint. The first local attempt stopped before starting its stack because the shell found an Intel Node executable. Selecting the installed arm64 Node brought the pinned CLI up without any repository, fixture or test changes. Only the first attempt’s empty task-owned network required manual cleanup.
 
 The 91-case repository suite passed on the isolated rerun after the simulator and Docker shut down. The first run during teardown timed out waiting for the synthetic cancellation fixture’s ready marker. No assertion, timeout or executable source changed between these attempts.
+
+### Swift Crypto 5.1.2 connected evidence
+
+On November 30 the official generator passed on source `6b6958c` with Xcode 27.2, Swift 6.4.2, and a disposable iPhone 17 Pro simulator on iOS 26.5. Local SQL, Auth/HTTP, and server restart checks passed. All four connected cases passed with their existing assertions.
+
+| Connected case | Duration |
+| --- | ---: |
+| Owner, peer, and outsider isolation | 128.029 s |
+| Paired owner shared commands | 15.575 s |
+| Fresh owner invitation, peer join, and owner reopening | 59.968 s |
+| Invitation access loss clears protected state | 54.202 s |
+
+The generated receipt matched the source in both pull request and push checks. The run’s containers, volume, and network were removed and verified absent. The disposable simulator was deleted and Docker Desktop returned to its initial stopped state. Earlier iOS 27 attempts on the candidate and unchanged `main` both failed native assertions and encountered Docker inventory timeouts during cleanup. This receipt covers only the synthetic localhost workflow.

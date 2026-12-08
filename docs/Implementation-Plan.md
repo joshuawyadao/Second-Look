@@ -8,10 +8,10 @@ Make the hosted backend release repeatable by checking the command-preparation m
 
 ## Action items
 - [x] Confirm the first patched backend revision, the migration it requires, and the limitations of the fresh-install checks.
-- [ ] Document the catalog-only readiness query and the migration, deploy, smoke and rollback order in `docs/Backend-Operations.md`.
-- [ ] Correct the fresh-install migration order in `docs/Supabase-Free-Setup.md` and link its hosted upgrade section to the runbook.
-- [ ] Run the documented query on disposable PostgreSQL before and after the migration, with an existing paired space, and with an incorrect RPC signature and permissions.
-- [ ] Record results and hosted verification boundaries in `docs/Verification.md` and run repository checks.
+- [x] Document the catalog-only readiness query and the migration, deploy, smoke and rollback order in `docs/Backend-Operations.md`.
+- [x] Correct the fresh-install migration order in `docs/Supabase-Free-Setup.md` and link its hosted upgrade section to the runbook.
+- [x] Run the documented query on disposable PostgreSQL before and after the migration, with an existing paired space, and with an incorrect RPC signature and permissions.
+- [x] Record results and hosted verification boundaries in `docs/Verification.md` and run repository checks.
 - [ ] Publish and review the dedicated branch with `CI Verify`.
 
 ## Open questions

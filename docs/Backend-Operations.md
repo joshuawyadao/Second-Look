@@ -114,16 +114,63 @@ SQL separately limits permanent receipts to8,192 per space, reserving one closin
 
 The native HTTP transport bounds receiving buffers before decoding: Auth success256KiB, command-service success16MiB, error16KiB. The larger wire ceiling allows escaping and envelopes around the2MiB canonical aggregate. It rejects excessive declared lengths and cancels unknown-length/chunked delivery before appending beyond the ceiling. Oversized success is invalidResponse; oversized error is serviceUnavailable, preserving ambiguous command retries and refreshable sessions. Session-level redirect denial and caller-owned session usability remain covered on macOS and Linux. These limits do not establish hosted latency, resource-load or physical-device acceptance.
 
-At the October22 pre-merge checkpoint, Render source branch is changed to `main` before the feature branch is deleted. Auto-Deploy and previews stay Off, the service remains Free/Oregon, and Dockerfile/context/health settings are unchanged. Saving this source setting leaves the existing API0a live. Deploy the reviewed merged main source manually; verify the returned deploy is Live and test current public/connected boundaries. Exact final deployment and merge evidence is tracked on PR #2 rather than inferred from a successful trigger.
+At the October22 pre-merge checkpoint, Render source branch is changed to `main` before the feature branch is deleted. Auto-Deploy and previews stay Off, the service remains Free/Oregon, and Dockerfile/context/health settings are unchanged. Saving this source setting leaves the existing API0a live. Exact final deployment and merge evidence is tracked on PR #2. Use the [hosted backend upgrade](#hosted-backend-upgrade) for the next manual release.
 
 ## Resource-efficiency protocol and rollout
 
-The October26 branch adds `20261026211655_read_only_command_preparation.sql`; apply checked-in migrations in order for a new installation. Existing installations need that append-only migration before the new server, with the usual private backup/restore and record-preservation review. Hosted application of this migration and server deployment are outside this implementation PR. Catalog expectations become seven service-only RPC signatures; prior hosted checks retain their source-qualified six-signature evidence.
+The October26 branch adds [`20261026211655_read_only_command_preparation.sql`](../supabase/migrations/20261026211655_read_only_command_preparation.sql). Existing installations need this migration before the matching server. The expected catalog has seven service-only RPC signatures. Earlier hosted evidence covers the six signatures available at the time.
 
 `GET /v1/space` still returns the legacy full body. Its strong ETag hashes the exact encoded snapshot. Active polls may pass `knownSpaceID`, `knownRevision` and a matching quoted `If-None-Match` together. After genuine Auth/allowlist/membership and complete stored-state validation, exact content yields HTTP200 `{unchanged:{spaceID,revision,token}}` with the same ETag; all other valid content is full. Partial/malformed conditional input is400. No304/redirect exception or generic cache is introduced, and responses remain no-store. An older server without validators remains usable by a new phone through full snapshots.
 
 `sl_prepare` returns exactly one snapshot or receipt branch; the API still accepts only typed commands. Same-ID actor/payload collisions, stale writes, post-delete creation receipts, terminal closure and capacity reservations retain their existing enforcement. The request admission gate bounds concurrent private requests, exempts `/health`, and refuses saturation with code `rateLimited`, HTTP429 and Retry-After1. It adds no queue/IP map or persistent worker.
 
 Fixed numeric resource summaries appear opportunistically in the server log without task/account/space values, request paths, credentials or raw errors. [inspect-shared-capacity.sql](../scripts/inspect-shared-capacity.sql) is an operator-only read-only size/count query, not an app RPC or a hosted billing reading. See [Efficiency](Efficiency.md) for expected request reductions, separate egress legs, existing ceilings, cache safety and deferred media/retention work.
+
+## Hosted backend upgrade
+
+### Before deploying
+
+1. Record the currently live Render deployment and commit for rollback. Select the exact approved commit on `main` and confirm its `CI Verify` passed. The first merged candidate with Swift Crypto 5.1.2 is `3316b1d` ([PR #10](https://github.com/joshuawyadao/Second-Look/pull/10)).
+2. Confirm that the dedicated Supabase project is active and that its Auth and database are available. An inactive project or unavailable catalog check blocks the release. Check the recorded migration history and the actual RPC in the dedicated project's SQL editor. Migration IDs in the hosted ledger can differ from checked-in filenames.
+
+The following query returns three booleans from the system catalog. It can be used on an established space without querying its rows. A ready installation reports all three columns as true.
+
+```sql
+with prepare_functions as (
+    select p.oid, p.prokind, p.proargnames, p.prorettype, p.proretset,
+        p.provolatile, p.prosecdef, p.proconfig
+    from pg_catalog.pg_proc p
+    join pg_catalog.pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'sl_prepare'
+)
+select
+    count(*) > 0 as prepare_exists,
+    coalesce(count(*) = 1 and bool_and(
+        oid = pg_catalog.to_regprocedure('public.sl_prepare(uuid,uuid,uuid,text)')
+        and prokind = 'f'
+        and proargnames = array['p_actor', 'p_space', 'p_command_id', 'p_digest']
+        and prorettype = 'pg_catalog.jsonb'::pg_catalog.regtype
+        and not proretset
+        and provolatile = 'v'
+        and prosecdef
+        and proconfig @> array['search_path=""']
+    ), false) as matches_server_contract,
+    coalesce(count(*) = 1 and bool_and(
+        pg_catalog.has_function_privilege('service_role', oid, 'EXECUTE')
+        and not pg_catalog.has_function_privilege('anon', oid, 'EXECUTE')
+        and not pg_catalog.has_function_privilege('authenticated', oid, 'EXECUTE')
+    ), false) as api_execute_is_service_only
+from prepare_functions;
+```
+
+- If `prepare_exists` is false and migration history confirms the change is pending, review the recovery plan and apply the [checked-in migration](../supabase/migrations/20261026211655_read_only_command_preparation.sql) with operator approval. Use a bounded transactional before/after comparison under lock to prove exact equality of the private space and receipt rows. Keep snapshots private and abort on lock timeout or inequality. Then rerun the catalog query.
+- If history and catalog disagree, the query errors, or the RPC exists with mismatched contract or grants, stop and reconcile the installed definition before proceeding. After an unknown apply outcome, recheck history and catalog before deciding whether to retry.
+
+### Deploy and verify
+
+1. Manually deploy the approved revision on the existing Render service. Confirm Render reports **Live** for that exact SHA. Keep automatic deploys and previews off.
+2. Verify HTTPS `GET /health` returns 200, a request to `GET /v1/space` without credentials returns 401 with `unauthenticated`, and the Release build returns 404 for `POST /_testing/synthetic-evidence`.
+3. Run the [hosted native verifier](../scripts/verify-hosted-native.py) on both existing signed-in test clients with operator approval. Verify a standard checklist command, shared-state convergence, and foreground restoration while preserving the paired space and existing sessions. Record the deployment SHA, catalog checks, and smoke results without recording private payloads.
+4. If deploy or smoke fails, retain the installed schema. Restore the recorded prior deployment only after checking that it works with the installed schema, then repeat smoke checks and record the outcome. The previous build puts Swift Crypto 4.5.2 back in service. Treat that rollback as temporary. Investigate database or Auth failures separately and preserve the paired state.
 
 The ephemeral smoke runs Auth, Postgres, PostgREST and Kong in its fresh UUID scope. The Swift server calls private SQL RPCs through PostgREST, so that service is required for connected acceptance. The bounded run also performs direct PostgreSQL transaction checks, Swift HTTP integration/restart checks, and all four named native cases. The full legacy backend command retains its original service set; the adapter continues to reject unexpected services and foreign mounts.

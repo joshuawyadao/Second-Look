@@ -1,5 +1,11 @@
 # Verification
 
+## Hosted backend release preparation — December 8, 2026
+
+The published [catalog preflight](Backend-Operations.md#hosted-backend-upgrade) was run from a role without private-table read access inside a read-only transaction on disposable PostgreSQL 16.15. Applying the first three migrations reports the preparation RPC missing. Applying the fourth reports all checks true on the populated synthetic paired space and preserves its space and receipt rows exactly. The query rejects an unintended public grant, a missing service-role grant, a changed search path or function volatility, an extra overload, and incompatible argument types. Restoring the correct definition reports all checks true again.
+
+The documented fresh-install order produced seven passing [installation checks](../supabase/tests/hosted_installation_checks.sql) on empty synthetic state. The existing [private space SQL integration assertions](../supabase/tests/private_space.sql) also passed. These checks cover the runbook query and the checked-in migrations locally. Hosted provider availability, migration status and the actual deployment require separate evidence.
+
 ## Snooze UI interaction correction — November 17, 2026
 
 Post-merge [run43993314439](https://github.com/joshuawyadao/Second-Look/actions/runs/43993314439) failed the local-demo snooze case while waiting five seconds for the switch to enable. It used Xcode16.4/iOS26.2; no result bundle or screenshot was retained. The same untouched case passed3/3 locally on Xcode27.2/iOS26.5, so that local pass alone does not explain the hosted failure.
